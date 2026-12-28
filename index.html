@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Demon Ladder</title>
+<meta name="claude:search" content="A ranked list of the hardest Geometry Dash demons. People browse levels, submit records and compare players on a points leaderboard, and editors review submissions.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f4fb;--card:#fff;--ink:#1b1740;--mute:#605d80;--line:#d9d8ea;--hot:#c2185b;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14112b;--card:#1f1b3d;--ink:#efedff;--mute:#aaa6cc;--line:#37315f;--hot:#ff5c9a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#14112b;--card:#1f1b3d;--ink:#efedff;--mute:#aaa6cc;--line:#37315f;--hot:#ff5c9a;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:780px;margin:auto;padding:20px 16px 60px}h1{font-size:2.6rem;margin:0;font-weight:800}h2{margin:0;font-size:1.25rem}
+nav{display:flex;flex-wrap:wrap;gap:4px;border-bottom:3px solid var(--ink);margin:12px 0 20px}
+nav a{color:var(--ink);text-decoration:none;padding:6px 12px}nav a.on{background:var(--ink);color:var(--bg)}
+.row{display:flex;gap:16px;align-items:center;border-bottom:1px solid var(--line);padding:14px 0}
+.n{font-size:2.2rem;font-weight:800;color:var(--hot);min-width:2.6em}.row>div{flex:1;min-width:0;overflow-wrap:anywhere}small{color:var(--mute);display:block}a{color:var(--hot)}
+input,select,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:4px;padding:9px;max-width:100%}
+form{display:grid;gap:10px;margin:14px 0}button{cursor:pointer}button.go{background:var(--ink);color:var(--bg)}
+#msg{color:var(--hot);min-height:1.5em}
+</style></head><body><main>
+<h1>Demon Ladder</h1>
+<nav><a href="#list">List</a><a href="#players">Players</a><a href="#submit">Submit a record</a></nav>
+<div id="view">The list didn’t load. Check that data.js was uploaded and has no typos.</div>
+</main>
+<script src="data.js"></script>
+<script>
+const L=LEVELS.map((l,i)=>({...l,id:String(i),pos:i+1})),R=RECORDS.map(r=>({...r,level:L.find(l=>l.name===r.level)?.id}));
+let sec="main",open=null,q="";
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const link=(u,t)=>/^https:\/\//.test(u||"")?`<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`:"";
+const score=p=>p>150?0:350*Math.exp(-0.0185*(p-1));
+const pts=(l,pr)=>pr>=100?score(l.pos):l.pos<=75&&pr>=l.req?score(l.pos)*Math.pow(5,(pr-l.req)/(100-l.req||1))/10:0;
+const sorted=()=>[...L].sort((a,b)=>a.pos-b.pos);
+function players(){const P={};const add=(name,l,pr)=>{const k=name.trim().toLowerCase();const p=P[k]??={name:name.trim(),best:{}};p.best[l.id]=Math.max(p.best[l.id]||0,pr)};
+L.forEach(l=>add(l.verifier,l,100));R.forEach(r=>{const l=L.find(x=>x.id===r.level);if(l)add(r.player,l,r.progress)});
+return Object.values(P).map(p=>{let t=0,done=[];for(const id in p.best){const l=L.find(x=>x.id===id);t+=pts(l,p.best[id]);done.push(`#${l.pos} ${l.name} (${p.best[id]}%)`)}return{...p,t,done}}).sort((a,b)=>b.t-a.t)}
+const opts=a=>a.map(l=>`<option value="${esc(l.id)}">#${l.pos} ${esc(l.name)}</option>`).join("");
+function levels(){const f=sorted().filter(l=>(sec=="main"?l.pos<=75:sec=="ext"?l.pos>75&&l.pos<=150:l.pos>150)&&l.name.toLowerCase().includes(q));
+return f.map(l=>{const rs=R.filter(r=>r.level===l.id).sort((a,b)=>b.progress-a.progress);return`<div class="row"><span class="n">${l.pos}</span><div><h2>${esc(l.name)}</h2><small>by ${esc(l.creator)}, verified by ${esc(l.verifier)}</small><small>${score(l.pos).toFixed(2)} points${l.pos<=75?`, ${l.req}% minimum`:""} ${link(l.video,"Watch verification")}</small>
+<button data-open="${esc(l.id)}">${rs.length} record${rs.length==1?"":"s"}</button>${open===l.id?rs.map(r=>`<small>${esc(r.player)}: ${r.progress}% ${link(r.video,"video")}</small>`).join(""):""}</div></div>`}).join("")||"<p>No levels here yet. The site owner can add them in data.js.</p>"}
+const views={
+list:()=>`<form><select id="sec"><option value="main">Main list (1–75)</option><option value="ext">Extended list (76–150)</option><option value="old">Legacy list (151+)</option></select><input id="q" placeholder="Search levels" value="${esc(q)}"></form><div id="lv">${levels()}</div>`,
+players:()=>players().map((p,i)=>`<div class="row"><span class="n">${i+1}</span><div><h2>${esc(p.name)}</h2><small>${p.t.toFixed(2)} points</small><details><summary>Records</summary>${p.done.map(d=>`<small>${esc(d)}</small>`).join("")}</details></div></div>`).join("")||"<p>No players yet. Players appear once levels are added.</p>",
+submit:()=>`<p>Send the list owner a message with the level, your player name, your progress and a video link.</p><p>The main list (1–75) accepts progress at or above each level’s minimum. The extended list (76–150) needs 100%. Legacy levels are closed.</p>`};
+function draw(){const h=location.hash.slice(1),v=views[h]?h:"list";
+document.querySelectorAll("nav a").forEach(a=>a.className=a.hash=="#"+v?"on":"");$("#view").innerHTML=views[v]();if(v=="list")$("#sec").value=sec}
+addEventListener("hashchange",draw);
+addEventListener("input",e=>{if(e.target.id=="q"){q=e.target.value.toLowerCase();$("#lv").innerHTML=levels()}if(e.target.id=="sec"){sec=e.target.value;$("#lv").innerHTML=levels()}});
+addEventListener("click",e=>{const d=e.target.dataset;if(d.open){open=open===d.open?null:d.open;$("#lv").innerHTML=levels()}
+});
+draw();
+</script></body></html>
